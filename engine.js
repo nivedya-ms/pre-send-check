@@ -26,6 +26,21 @@ function relaxation(client, field, value, history) {
   return flexibility(client, field, history.filter((h) => h[field] === value));
 }
 
+// Things in common. A plus only orders the profiles that passed; it never rescues a stopped one.
+function shared(client, profile) {
+  return (client.interests || []).filter((i) => (profile.interests || []).includes(i));
+}
+
+// Custom dealbreakers and must-haves: anything outside the nine fields, such as "no pets".
+// true or false = the profile says so, null = it says nothing.
+// A confirmed answer wins. Otherwise look for the words in the About text (stand-in for an LLM).
+function mentions(rule, profile) {
+  if (profile.confirmed && rule.topic in profile.confirmed) return { value: profile.confirmed[rule.topic] };
+  const safe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const word = rule.words.find((w) => new RegExp("\\b" + safe(w) + "\\b", "i").test(profile.about || ""));
+  return { value: word ? true : null, word };
+}
+
 // Verdicts: "stop"  = breaks a dealbreaker the client has not relaxed
 //           "check" = misses a preference, a dealbreaker field is blank,
 //                     or nobody has asked the client if this answer is okay
@@ -46,6 +61,11 @@ function check(client, profile, history) {
     }
     const flex = flexibility(client, field, history);
     issues.push({ field, kind: flex.flexible ? "flexible" : "miss", flex });
+  }
+  for (const rule of client.custom || []) {
+    const m = mentions(rule, profile);
+    if (m.value === null) issues.push({ topic: rule.topic, kind: "ask", rule }); // silence is not a no
+    else if (m.value !== rule.want) issues.push({ topic: rule.topic, kind: "dealbreaker", rule, word: m.word });
   }
   const has = (k) => issues.some((i) => i.kind === k);
   return { verdict: has("dealbreaker") ? "stop" : ["ask", "clarify", "miss"].some(has) ? "check" : "clear", issues };
@@ -76,13 +96,23 @@ function readFeedback(text) {
 }
 
 // Was this rejection avoidable? Only if the reason was on file AND the profile really missed it.
-function explainRejection(client, profile, text) {
-  const { fields, other } = readFeedback(text);
-  const reasons = fields.map((field) => {
+function classify(client, profile, keys) {
+  return keys.map((field) => {
+    const rule = (client.custom || []).find((r) => r.topic === field);
+    if (rule) {
+      const v = mentions(rule, profile).value;
+      return { field, status: v === null ? "blank" : v !== rule.want ? "repeat" : "shifted" };
+    }
     if (!client.prefs[field]) return { field, status: "new" };
     const ok = fits(field, client.prefs[field], profile[field]);
     return { field, status: ok === false ? "repeat" : ok === null ? "blank" : "shifted" };
   });
+}
+
+// Old replies are free text, so the reasons are read from the words.
+function explainRejection(client, profile, text) {
+  const { fields, other } = readFeedback(text);
+  const reasons = classify(client, profile, fields);
   return { reasons, other, repeat: reasons.some((r) => r.status === "repeat") };
 }
 
@@ -100,8 +130,9 @@ function replay(clients, historyById) {
   for (const c of clients) {
     const past = [];
     for (const h of historyById[c.id]) {
-      const result = check(c, h, past);
-      const repeat = !h.accepted && explainRejection(c, h, h.feedback).repeat;
+      const result = check({ ...c, custom: [] }, h, past); // past shares have no About text to search
+      const reasons = h.reasons ? classify(c, h, h.reasons) : explainRejection(c, h, h.feedback).reasons;
+      const repeat = !h.accepted && reasons.some((r) => r.status === "repeat");
       for (const k in rules) {
         if (!rules[k](result)) continue;
         out[k][h.accepted ? "accepted" : "rejected"]++;
@@ -113,4 +144,4 @@ function replay(clients, historyById) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { LABEL, fits, flexibility, relaxation, check, readFeedback, explainRejection, replay };
+if (typeof module !== "undefined") module.exports = { LABEL, fits, flexibility, relaxation, shared, mentions, check, classify, readFeedback, explainRejection, replay };

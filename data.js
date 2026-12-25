@@ -8,19 +8,21 @@ const CLIENTS = [
   { id: "ananya", name: "Ananya R.", about: "31, Mumbai, looking for a man", seeks: "M",
     prefs: { age: { min: 31, max: 36 }, height: { min: 173 }, city: { any: ["Mumbai", "Pune"] }, education: { min: "Masters" },
              diet: { any: ["Vegetarian"] }, smoking: { any: ["Never"] }, children: { any: ["Wants"] } },
-    dealbreakers: ["smoking", "children"] },
+    dealbreakers: ["smoking", "children"], interests: ["Travel", "Running", "Books"] },
   { id: "rohan", name: "Rohan M.", about: "34, Gurugram, looking for a woman", seeks: "F",
     prefs: { age: { min: 27, max: 32 }, city: { any: ["Delhi NCR"] }, education: { min: "Bachelors" },
              marital: { any: ["Never married"] }, smoking: { any: ["Never", "Occasionally"] }, children: { any: ["Wants", "Open"] } },
-    dealbreakers: ["marital", "children"] },
+    dealbreakers: ["marital", "children"], interests: ["Cricket", "Cooking", "Music"] },
   { id: "meera", name: "Meera S.", about: "37, Bengaluru, looking for a man", seeks: "M",
     prefs: { age: { min: 36, max: 45 }, city: { any: ["Bengaluru", "Chennai"] }, income: { min: 40 },
              smoking: { any: ["Never"] }, children: { any: ["Does not want", "Open"] } },
-    dealbreakers: ["smoking", "children"] },
+    dealbreakers: ["smoking", "children"], interests: ["Trekking", "Films", "Books"],
+    // Outside the nine fields. Added by the matchmaker after talking to her.
+    custom: [{ topic: "Pets", want: false, words: ["pet", "pets", "dog", "dogs", "cat", "cats"] }] },
   { id: "kabir", name: "Kabir T.", about: "30, Hyderabad, looking for a woman", seeks: "F",
     prefs: { age: { min: 25, max: 30 }, height: { min: 160 }, city: { any: ["Bengaluru", "Hyderabad"] }, education: { min: "Masters" },
              diet: { any: ["Vegetarian", "Eggetarian"] }, smoking: { any: ["Never"] } },
-    dealbreakers: ["diet", "smoking"],
+    dealbreakers: ["diet", "smoking"], interests: ["Music", "Travel", "Fitness"],
     unclear: { smoking: ["Occasionally"] } }, // said "no smokers", but nobody asked about occasional smoking
 ];
 
@@ -47,6 +49,29 @@ const POOL = [
   ["Aditya R.", "M", 34, 179, "Mumbai", "Masters", 50, "Vegetarian", "Never married", "Daily", "Wants"],
   ["Maya I.", "F", 28, 165, "Bengaluru", "Masters", 30, "Vegetarian", "Never married", "Occasionally", "Wants"],
 ].map(([name, gender, ...rest], i) => ({ id: "p" + i, name, gender, ...row(rest) }));
+
+// Free-form details: interests, a short About text, and answers someone has confirmed.
+const MORE = {
+  "Arjun K.": [["Travel", "Cooking"], "Product manager. Takes two trips a year."],
+  "Dev P.": [["Cricket", "Gaming"], "Software engineer. Plays weekend cricket."],
+  "Nikhil S.": [["Books", "Films"], "Consultant. Reads a lot of history."],
+  "Sameer J.": [["Travel", "Running"], "Works in finance. Runs marathons."],
+  "Vikram N.": [["Trekking", "Films"], "Treks most weekends. Has two dogs."],
+  "Rahul B.": [["Books"], "Researcher. Likes quiet evenings and long reads."],
+  "Imran A.": [["Trekking"], "Architect. Likes slow weekends.", { Pets: false }],
+  "Karan G.": [["Music"], "Banker. Plays the guitar."],
+  "Priya V.": [["Cooking", "Music"], "Teacher. Loves cooking for friends."],
+  "Sneha D.": [["Cricket"], "Lawyer. Never misses a match."],
+  "Tara L.": [["Music", "Travel"], "Designer. Sings in a choir."],
+  "Ishita C.": [["Books"], "Doctor. Reads on night shifts."],
+  "Nandini F.": [["Fitness"], "Analyst. Up at six for yoga."],
+  "Zoya H.": [["Travel", "Fitness"], "Marketer. Plans a new trip every year."],
+  "Ritu E.": [["Music"], "Scientist. Learning the violin."],
+  "Leela W.": [["Films"], "Journalist. Writes about cinema."],
+  "Aditya R.": [["Running"], "Sales lead. Runs every morning."],
+  "Maya I.": [["Travel", "Music"], "Architect. Backpacked across the north-east."],
+};
+for (const p of POOL) [p.interests, p.about, p.confirmed] = MORE[p.name];
 
 // Past shares, oldest first. Last two columns: accepted? and what the client wrote back.
 const HISTORY = {

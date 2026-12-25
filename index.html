@@ -20,9 +20,13 @@ button.primary { background:var(--accent); color:#fff; border-color:var(--accent
 select,textarea,input { width:100%; border:1px solid #aeb5bc; border-radius:6px; padding:8px 10px; background:#fff }
 label { display:block; font-weight:600; font-size:14px; margin:0 0 4px }
 .cols { display:grid; grid-template-columns:300px 1fr; gap:24px; align-items:start } .box { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px }
-.box + .box { margin-top:12px } .prefs { list-style:none; padding:0; margin:12px 0 0 } .prefs li { padding:7px 0; border-top:1px solid var(--line); font-size:15px }
-.prefs b { display:inline-block; min-width:112px } .hard { color:var(--stop); font-size:13px; font-weight:600 } .flex { color:var(--clear); font-size:13px; font-weight:600; display:block }
+.box + .box { margin-top:12px } .prefs { list-style:none; padding:0; margin:12px 0 0 } .prefs li { display:grid; grid-template-columns:100px 1fr; gap:0 8px; padding:7px 0; border-top:1px solid var(--line); font-size:15px }
+.prefs b { font-weight:600 } .hard { color:var(--stop); font-size:13px; font-weight:600 } .flex { color:var(--clear); font-size:13px; font-weight:600; display:block }
 .todo { color:var(--check); font-size:13px; font-weight:600; display:block }
+.chip { border-radius:999px; padding:5px 12px; font-size:14px } .chip[aria-pressed=true] { background:var(--accent); color:#fff; border-color:var(--accent) }
+.plus { color:var(--clear); font-weight:600; font-size:14px; margin-top:6px } .row select { width:auto }
+fieldset { border:1px solid var(--line); border-radius:8px; padding:12px; margin:10px 0 0 } legend { font-weight:600; font-size:14px; padding:0 6px }
+.learn { background:var(--bg); border-radius:6px; padding:10px 12px } .learn .top { margin-top:8px; align-items:center }
 .top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start } .tag { font-size:14px; font-weight:600; border-radius:5px; padding:2px 9px; white-space:nowrap }
 .stop { color:var(--stop); background:var(--stopbg) } .check { color:var(--check); background:var(--checkbg) } .clear { color:var(--clear); background:var(--clearbg) }
 .issues { margin:8px 0 12px; padding-left:18px; font-size:15px } .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center } .row input { flex:1; min-width:200px; width:auto }
@@ -33,13 +37,13 @@ table { border-collapse:collapse; width:100%; background:#fff } th,td { text-ali
 </style>
 </head>
 <body>
-<div class="demo">Demo with fictional people and mock data. No email is sent, and changes are lost on refresh.</div>
+<div class="demo">Demo with fictional people and mock data. Nothing is really sent, and changes are lost on refresh.</div>
 <main>
   <h1>Pre-send check</h1>
-  <p class="muted">Compares each profile with what the client has already told us, before it is emailed.</p>
+  <p class="muted">Compares each profile with what the client has already told us, before it is sent. The client then answers with a click.</p>
   <nav role="tablist">
-    <button role="tab" data-tab="send">Check profiles</button>
-    <button role="tab" data-tab="feedback">Log a rejection</button>
+    <button role="tab" data-tab="send">Matchmaker: check profiles</button>
+    <button role="tab" data-tab="client">Client view</button>
     <button role="tab" data-tab="replay">Replay past shares</button>
   </nav>
   <div id="view"></div>

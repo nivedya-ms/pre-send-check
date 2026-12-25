@@ -30,6 +30,28 @@ const okay = { ...c("kabir"), unclear: {}, prefs: { ...c("kabir").prefs, smoking
 assert.equal(E.check(okay, p("Maya"), []).verdict, "clear", "asked, and occasionally is okay");
 assert.equal(E.check(okay, { ...p("Maya"), smoking: "Daily" }, []).verdict, "stop");
 
+// A plus orders profiles; it never rescues a stopped one.
+assert.ok(E.shared(c("ananya"), p("Arjun")).length > E.shared(c("ananya"), p("Dev")).length, "Arjun shares travel, Dev shares nothing");
+assert.equal(E.shared(c("meera"), p("Vikram")).length, 2);
+assert.equal(v("meera", "Vikram"), "stop", "two shared interests, but his profile mentions dogs");
+
+// Custom dealbreakers and must-haves work for any topic.
+assert.equal(v("meera", "Imran"), "clear", "confirmed: no pets");
+const rahul = E.check(c("meera"), p("Rahul"), HISTORY.meera);
+assert.ok(rahul.verdict === "check" && rahul.issues.some((i) => i.topic === "Pets" && i.kind === "ask"), "says nothing about pets: ask");
+const guitar = { ...c("ananya"), custom: [{ topic: "Guitar", want: true, words: ["guitar"] }] };
+const topics = (n, extra) => E.check(guitar, { ...p(n), ...extra }, []).issues.filter((i) => i.topic).map((i) => i.kind).join();
+assert.equal(topics("Karan"), "", "must-have found in the About text");
+assert.equal(topics("Arjun"), "ask", "must-have not mentioned");
+assert.equal(topics("Arjun", { confirmed: { Guitar: false } }), "dealbreaker", "must-have confirmed missing");
+assert.equal(E.mentions({ topic: "X", want: false, words: ["c++ (dev)"] }, { about: "likes c++ (dev) work" }).value, null, "odd words must not crash");
+
+// Reasons the client clicks, no text to read.
+const clicked = (id, n, keys) => E.classify(c(id), p(n), keys).map((r) => r.field + ":" + r.status).join();
+assert.equal(clicked("meera", "Vikram", ["Pets", "income"]), "Pets:repeat,income:repeat");
+assert.equal(clicked("meera", "Rahul", ["Pets"]), "Pets:blank");
+assert.equal(clicked("ananya", "Arjun", ["city"]), "city:shifted");
+
 const why = (id, n, t) => E.explainRejection(c(id), p(n), t).reasons.map((r) => r.field + ":" + r.status).join();
 assert.equal(why("ananya", "Nikhil", "He smokes"), "smoking:repeat");
 assert.equal(why("ananya", "Arjun", "Too far from me"), "city:shifted");
@@ -41,4 +63,7 @@ const total = Object.values(HISTORY).flat().length;
 assert.equal(r.today.accepted + r.today.rejected, total, "today = everything that was sent");
 assert.ok(r.stops.repeat < r.today.repeat);
 assert.ok(r.strict.accepted <= r.warnings.accepted, "a strict filter never keeps more accepted profiles");
+assert.deepEqual(r, E.replay(CLIENTS.map((x) => ({ ...x, custom: [] })), HISTORY), "custom rules do not change the replay");
+const withClick = { ...HISTORY, meera: [...HISTORY.meera, { ...p("Vikram"), accepted: false, feedback: "", reasons: ["income"] }] };
+assert.equal(E.replay(CLIENTS, withClick).today.repeat, r.today.repeat + 1, "a clicked reason counts in the replay");
 console.log("All checks passed.\nReplay on mock history:", JSON.stringify(r));
