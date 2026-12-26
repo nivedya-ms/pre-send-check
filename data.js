@@ -1,4 +1,4 @@
-// All people and records here are fictional and hand-written for the demo.
+// All people and records here are fictional. A few are hand-written; the rest are generated below.
 const EDU = ["Diploma", "Bachelors", "Masters", "Doctorate"];
 
 // Order of columns for the compact rows below.
@@ -25,6 +25,10 @@ const CLIENTS = [
     dealbreakers: ["diet", "smoking"], interests: ["Music", "Travel", "Fitness"],
     unclear: { smoking: ["Occasionally"] } }, // said "no smokers", but nobody asked about occasional smoking
 ];
+
+// Ten matchmakers. Each one sees only their own clients.
+const MATCHMAKERS = ["Farah", "Joseph", "Lata", "Mohan", "Nisha", "Omar", "Pallavi", "Rajesh", "Sunita", "Thomas"];
+CLIENTS.forEach((c, i) => { c.matchmaker = MATCHMAKERS[i < 2 ? 0 : 1]; });
 
 const row = (r) => Object.fromEntries(FIELDS.map((f, i) => [f, r[i]]));
 
@@ -72,6 +76,70 @@ const MORE = {
   "Maya I.": [["Travel", "Music"], "Architect. Backpacked across the north-east."],
 };
 for (const p of POOL) [p.interests, p.about, p.confirmed] = MORE[p.name];
+
+// ---- Scale: everything below is generated with a fixed seed, so every run gives the same people. ----
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = seeded(7);
+const pick = (list) => list[Math.floor(rand() * list.length)];
+const between = (min, max) => min + Math.floor(rand() * (max - min + 1));
+const blank = (value, chance) => (rand() < chance ? null : value); // some answers were never recorded
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const CITIES = ["Mumbai", "Pune", "Bengaluru", "Chennai", "Hyderabad", "Delhi NCR"];
+const INTERESTS = ["Travel", "Running", "Books", "Cricket", "Cooking", "Music", "Trekking", "Films", "Fitness", "Gaming"];
+const JOBS = ["Engineer", "Doctor", "Teacher", "Designer", "Lawyer", "Analyst", "Architect", "Banker", "Consultant", "Researcher", "Marketer", "Founder"];
+const LINES = ["Likes slow weekends.", "Has a dog.", "Has two cats.", "Plays the guitar.", "Close to family.", "Recently moved cities.", "Volunteers on Sundays.", "Loves long drives.", "Learning to bake.", "Early riser."];
+const fullNames = (firsts) => shuffle(firsts.flatMap((f) => [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((l) => `${f} ${l}.`)));
+const NAMES = {
+  M: fullNames(["Aarav", "Rohit", "Vivek", "Manish", "Siddharth", "Ankit", "Farhan", "Gautam", "Naveen", "Tarun", "Varun", "Yash", "Harsh", "Kunal", "Pranav", "Rishi", "Suresh", "Tejas", "Uday", "Zubin"]),
+  F: fullNames(["Aditi", "Bhavna", "Divya", "Fatima", "Gauri", "Isha", "Kavya", "Lakshmi", "Megha", "Neha", "Pooja", "Riya", "Sana", "Tanvi", "Uma", "Vidya", "Anjali", "Shreya", "Swati", "Jaya"]),
+};
+
+function person(gender) {
+  const line = pick(LINES), man = gender === "M";
+  return {
+    id: "p" + POOL.length, name: NAMES[gender].pop(), gender,
+    age: between(24, 44), height: between(man ? 165 : 152, man ? 188 : 172), city: pick(CITIES),
+    education: pick(["Diploma", "Bachelors", "Bachelors", "Masters", "Masters", "Doctorate"]), income: between(12, 75),
+    diet: blank(pick(["Vegetarian", "Vegetarian", "Eggetarian", "Non-vegetarian"]), 0.05),
+    marital: pick(["Never married", "Never married", "Never married", "Never married", "Divorced"]),
+    smoking: blank(pick(["Never", "Never", "Never", "Never", "Never", "Never", "Occasionally", "Occasionally", "Daily"]), 0.08),
+    children: blank(pick(["Wants", "Wants", "Wants", "Open", "Open", "Does not want"]), 0.1),
+    interests: shuffle(INTERESTS).slice(0, between(1, 3)), about: `${pick(JOBS)}. ${line}`,
+    confirmed: /dog|cats/.test(line) ? undefined : rand() < 0.7 ? { Pets: false } : undefined,
+  };
+}
+while (POOL.length < 1000) POOL.push(person(POOL.length % 2 ? "F" : "M"));
+
+// Two generated clients for each of the other eight matchmakers. They have no past shares yet.
+for (const matchmaker of MATCHMAKERS.slice(2)) {
+  for (let n = 0; n < 2; n++) {
+    const self = rand() < 0.5 ? "M" : "F", seeks = self === "M" ? "F" : "M", age = between(27, 40), city = pick(CITIES);
+    CLIENTS.push({
+      id: "c" + CLIENTS.length, name: NAMES[self].pop(), matchmaker, seeks,
+      about: `${age}, ${city}, looking for a ${seeks === "M" ? "man" : "woman"}`,
+      prefs: {
+        age: seeks === "M" ? { min: age - 2, max: age + 5 } : { min: age - 6, max: age },
+        city: { any: [...new Set([city, pick(CITIES)])] },
+        education: { min: pick(["Bachelors", "Masters"]) },
+        smoking: { any: pick([["Never"], ["Never", "Occasionally"]]) },
+        children: { any: pick([["Wants"], ["Wants", "Open"], ["Does not want", "Open"]]) },
+      },
+      dealbreakers: shuffle(["smoking", "children", "city"]).slice(0, between(1, 2)),
+      interests: shuffle(INTERESTS).slice(0, 3),
+    });
+  }
+}
 
 // Past shares, oldest first. Last two columns: accepted? and what the client wrote back.
 const HISTORY = {
@@ -147,5 +215,6 @@ const HISTORY = {
   ],
 };
 for (const id in HISTORY) HISTORY[id] = HISTORY[id].map((r) => ({ ...row(r), accepted: !!r[9], feedback: r[10] }));
+for (const c of CLIENTS) HISTORY[c.id] ||= [];
 
-if (typeof module !== "undefined") module.exports = { EDU, CLIENTS, POOL, HISTORY };
+if (typeof module !== "undefined") module.exports = { EDU, CLIENTS, POOL, HISTORY, MATCHMAKERS };

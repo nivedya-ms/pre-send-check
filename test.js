@@ -1,6 +1,6 @@
 // Run: node test.js
 const assert = require("assert");
-const { CLIENTS, POOL, HISTORY } = require("./data.js");
+const { CLIENTS, POOL, HISTORY, MATCHMAKERS } = require("./data.js");
 const E = require("./engine.js");
 const c = (id) => CLIENTS.find((x) => x.id === id), p = (n) => POOL.find((x) => x.name.startsWith(n));
 const v = (id, n) => E.check(c(id), p(n), HISTORY[id]).verdict;
@@ -57,6 +57,17 @@ assert.equal(why("ananya", "Nikhil", "He smokes"), "smoking:repeat");
 assert.equal(why("ananya", "Arjun", "Too far from me"), "city:shifted");
 assert.equal(why("ananya", "Arjun", "His salary is low"), "income:new");
 assert.equal(E.readFeedback("I will manage").fields.length, 0, "'manage' must not match 'age'");
+
+// Scale: 1,000 profiles, 10 matchmakers, and every client gets a usable list.
+assert.equal(POOL.length, 1000);
+assert.equal(new Set(POOL.map((x) => x.id)).size, 1000, "ids are unique");
+assert.equal(new Set(POOL.map((x) => x.name)).size, 1000, "names are unique");
+assert.equal(MATCHMAKERS.length, 10);
+for (const m of MATCHMAKERS) assert.ok(CLIENTS.some((x) => x.matchmaker === m), m + " has a client");
+for (const cl of CLIENTS) {
+  const verdicts = POOL.filter((x) => x.gender === cl.seeks).map((x) => E.check(cl, x, HISTORY[cl.id]).verdict);
+  assert.ok(verdicts.includes("clear") && verdicts.includes("stop"), cl.name + " has matches and stopped profiles");
+}
 
 const r = E.replay(CLIENTS, HISTORY);
 const total = Object.values(HISTORY).flat().length;

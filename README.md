@@ -1,6 +1,6 @@
 # Pre-send check
 
-A small prototype for a matchmaking team. Before a profile is sent to a client, it compares the profile with what that client has already told us. The client then answers with a click, so the reason for a no arrives as data.
+A small prototype for a matchmaking team. It checks every profile against what a client has already told us and gives the matchmaker a ready list of matches. The matchmaker decides what to send. The client then answers with a click, so the reason for a no arrives as data.
 
 **The problem:** about 35% of rejected profiles are rejected for a reason already on file. On 690 rejections a month, that is about 241 avoidable ones.
 
@@ -12,11 +12,11 @@ Run the tests with `node test.js`.
 
 ## What it does
 
-1. **Matchmaker: check profiles.** Each profile gets one of three results.
-   - **Do not send:** it breaks a dealbreaker or misses a must-have. The matchmaker can override, but has to write a reason the client will see.
+1. **Matchmaker.** Sign in as one of 10 matchmakers and pick one of your clients. The tool checks about 500 profiles and shows the best 10 first, with "Show 10 more". Each profile gets one of three results.
+   - **Do not send:** it breaks a dealbreaker or misses a must-have. These are hidden behind a count. The matchmaker can open them and override, but has to write a reason the client will see.
    - **Check first:** it misses a normal preference, or it says nothing about a dealbreaker.
    - **Clear to send:** nothing on file argues against it.
-2. **Client view.** The client sees the profiles sent to them and clicks yes or no. For a no, they click one or more reasons. Their own preferences come first and "I just didn't like it" comes last. The tool then records whether each reason was already on file, is new, or suggests the preference has moved.
+2. **Client.** The client sees the profiles sent to them and clicks *Interested* or *Not interested*. Not interested needs at least one reason, picked by clicking. Their own preferences come first and "I just didn't like it" comes last. The tool then records whether each reason was already on file, is new, or suggests the preference has moved.
 3. **Replay past shares.** Runs the rules on old shares, in date order, and shows how many known-reason rejections would be left and how many accepted profiles would have been lost.
 
 ## The rules
@@ -32,7 +32,7 @@ The thresholds are starting guesses, to be tuned on real data.
 ## What is real and what is mocked
 
 - **Real:** the rules, the replay and the tests.
-- **Mocked:** all clients, profiles and past shares. The replay numbers show how the test works. They are not evidence that the tool works.
+- **Mocked:** all 1,000 profiles, 20 clients, 10 matchmakers and the past shares. A few are hand-written; the rest are generated from a fixed seed, so every run shows the same people. The replay numbers show how the test works. They are not evidence that the tool works.
 - **Stand-in:** searching profile text and reading old free-text replies use keyword matching. A real version would use an LLM, with the matchmaker confirming the result.
 
 ## Known limits

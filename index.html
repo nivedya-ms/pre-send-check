@@ -10,7 +10,7 @@
 * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
 .demo { background:#22262b; color:#fff; font-size:14px; padding:6px 20px; text-align:center }
 main { max-width:1080px; margin:0 auto; padding:24px 20px 60px }
-h1 { font-size:26px; margin:0 } h2 { font-size:18px; margin:0 0 8px } p { margin:0 0 12px } .muted { color:var(--muted) } .small { font-size:14px }
+h1 { font-size:26px; margin:0 } h2 { font-size:20px; margin:0 0 6px } h3 { font-size:16px; margin:18px 0 8px } .counts { display:flex; gap:8px; flex-wrap:wrap } p { margin:0 0 12px } .muted { color:var(--muted) } .small { font-size:14px }
 nav { display:flex; flex-wrap:wrap; gap:4px; margin:20px 0; border-bottom:1px solid var(--line) }
 nav button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; padding:10px 14px; color:var(--muted) }
 nav button[aria-selected=true] { color:var(--ink); border-color:var(--accent); font-weight:600 }
@@ -37,13 +37,13 @@ table { border-collapse:collapse; width:100%; background:#fff } th,td { text-ali
 </style>
 </head>
 <body>
-<div class="demo">Demo with fictional people and mock data. Nothing is really sent, and changes are lost on refresh.</div>
+<div class="demo">Demo with 1,000 fictional profiles. Nothing is really sent, and changes are lost on refresh.</div>
 <main>
   <h1>Pre-send check</h1>
-  <p class="muted">Compares each profile with what the client has already told us, before it is sent. The client then answers with a click.</p>
+  <p class="muted">Checks every profile against what the client has already told us and lists the matches. The matchmaker decides what to send, and the client answers with a click.</p>
   <nav role="tablist">
-    <button role="tab" data-tab="send">Matchmaker: check profiles</button>
-    <button role="tab" data-tab="client">Client view</button>
+    <button role="tab" data-tab="send">Matchmaker</button>
+    <button role="tab" data-tab="client">Client</button>
     <button role="tab" data-tab="replay">Replay past shares</button>
   </nav>
   <div id="view"></div>
