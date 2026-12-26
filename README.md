@@ -19,7 +19,7 @@ Run the tests with `node test.js`.
 
    Click a name to open the full profile, compared line by line with what the client asked for, and step through the list with Previous and Next. "Open full profile" under the client's name shows the client's own details and past answers.
 2. **Client.** The client sees the profiles sent to them and clicks *Interested* or *Not interested*. Not interested needs at least one reason, picked by clicking. Their own preferences come first and "I just didn't like it" comes last. The tool then records whether each reason was already on file, is new, or suggests the preference has moved.
-3. **Replay past shares.** Runs the rules on old shares, in date order, and shows how many known-reason rejections would be left and how many accepted profiles would have been lost.
+3. **Dashboard.** Three numbers: profiles shared, profiles accepted, and rejections for a reason we already knew. Below them, the same numbers by matchmaker, and a before-and-after that runs the rules on past shares in date order.
 
 ## The rules
 
@@ -33,8 +33,8 @@ The thresholds are starting guesses, to be tuned on real data.
 
 ## What is real and what is mocked
 
-- **Real:** the rules, the replay and the tests.
-- **Mocked:** all 1,000 profiles, 20 clients, 10 matchmakers and the past shares. A few are hand-written; the rest are generated from a fixed seed, so every run shows the same people. The replay numbers show how the test works. They are not evidence that the tool works.
+- **Real:** the rules, the before-and-after test and the tests.
+- **Mocked:** all 1,000 profiles, 20 clients, 10 matchmakers and the past shares. A few are hand-written; the rest are generated from a fixed seed, so every run shows the same people. The dashboard numbers show how it works. They are not evidence that the tool works.
 - **Stand-in:** searching profile text and reading old free-text replies use keyword matching. A real version would use an LLM, with the matchmaker confirming the result.
 
 ## Known limits

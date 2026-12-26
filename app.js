@@ -161,24 +161,31 @@ function viewClient() {
     <div><h2>Profiles for you, ${first}</h2><p class="muted">Chosen by your matchmaker. Tell us what you think of each one.</p>${cards || `<div class="box"><p style="margin:0">Nothing has been sent to ${first} yet.</p><div class="row" style="margin-top:10px"><button data-tab="send">Go to the matchmaker screen</button></div></div>`}</div></div>`;
 }
 
-function viewReplay() {
-  const r = replay(CLIENTS, HISTORY), t = r.today, pct = (x) => Math.round(x.repeat / x.rejected * 100) + "%";
-  const tr = (name, note, x) => `<tr><td><b>${name}</b><div class="small muted">${note}</div></td><td class="n">${pct(x)} <span class="muted">(${x.repeat} of ${x.rejected})</span></td><td class="n">${x.accepted} of ${t.accepted}</td></tr>`;
-  return `<h2>What would the check have done to past shares?</h2>
-    <p>${t.accepted + t.rejected} mock shares: ${t.accepted} accepted, ${t.rejected} rejected. Each share is judged only on what was known before it.</p>
-    <div class="scroll"><table><thead><tr><th>Rule</th><th>Rejections for a reason already on file</th><th>Accepted profiles still sent</th></tr></thead><tbody>
-    ${tr("Today", "No check", t)}
-    ${tr("This tool, stops only", "Dealbreakers are held back, every warning is ignored", r.stops)}
-    ${tr("This tool, every warning obeyed", "Dealbreakers and warnings are all held back", r.warnings)}
-    ${tr("Strict filter", "Anything outside any stated preference is held back", r.strict)}
+// The three numbers from the plan, by matchmaker, and one before-and-after.
+function viewDashboard() {
+  const r = replay(CLIENTS, HISTORY), t = r.today, total = t.accepted + t.rejected;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "none yet");
+  const tile = (name, value, note) => `<div class="tile"><div class="small muted">${name}</div><div class="num">${value}</div><div class="small">${note}</div></div>`;
+  const teams = MATCHMAKERS.map((m) => ({ m, x: replay(CLIENTS.filter((c) => c.matchmaker === m), HISTORY).today })).filter(({ x }) => x.accepted + x.rejected);
+  const after = (name, note, x) => `<tr><th scope="row">${name}<div class="small muted" style="font-weight:400">${note}</div></th><td class="n">${pct(x.repeat, x.rejected)} <span class="muted">(${x.repeat} of ${x.rejected})</span></td><td class="n">${x.accepted} of ${t.accepted}</td></tr>`;
+  return `<h2>Dashboard</h2><p class="muted">How shared profiles are doing. The numbers change when a client answers in this demo.</p>
+    <div class="tiles">${tile("Profiles shared", total, "by all matchmakers")}${tile("Accepted by clients", t.accepted, `${pct(t.accepted, total)} of profiles shared`)}${tile("Rejected for a reason we already knew", pct(t.repeat, t.rejected), `${t.repeat} of ${t.rejected} rejections`)}</div>
+    <h3>By matchmaker</h3>
+    <div class="scroll"><table><thead><tr><th>Matchmaker</th><th>Shared</th><th>Accepted</th><th>Acceptance rate</th><th>Rejected for a known reason</th></tr></thead><tbody>
+    ${teams.map(({ m, x }) => `<tr><th scope="row">${m}</th><td>${x.accepted + x.rejected}</td><td>${x.accepted}</td><td class="n">${pct(x.accepted, x.accepted + x.rejected)}</td><td>${pct(x.repeat, x.rejected)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p>Holding back more profiles lowers repeat rejections but also loses people the client said yes to. That is why only dealbreakers stop a send, and warnings are left to the matchmaker. Real results should fall between the two middle rows.</p>
-    <p class="muted">This data was made up for the demo, so the table shows how the test works, not proof that the tool works. The first real step is running it on the last 30 days of actual shares.</p>`;
+    <p class="small muted">The other ${MATCHMAKERS.length - teams.length} matchmakers have no shares yet.</p>
+    <h3>Would the tool have helped?</h3>
+    <div class="scroll"><table><thead><tr><th></th><th>Rejected for a known reason</th><th>Accepted profiles still sent</th></tr></thead><tbody>
+    ${after("Before", "No check", t)}${after("With the tool", "Dealbreakers held back, warnings left to the matchmaker", r.stops)}
+    </tbody></table></div>
+    <p class="small">Blocking every mismatch would remove all of these rejections, but it would also lose ${t.accepted - r.strict.accepted} of the ${t.accepted} profiles clients accepted. That is why warnings do not block.</p>
+    <p class="small muted">The data is made up, so these numbers show how the dashboard works, not that the tool works. The first real step is running it on the last 30 days of actual shares.</p>`;
 }
 
 function render() {
   document.querySelectorAll("nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  $("#view").innerHTML = { send: viewSend, client: viewClient, replay: viewReplay }[state.tab]();
+  $("#view").innerHTML = { send: viewSend, client: viewClient, dash: viewDashboard }[state.tab]();
   const dlg = $("#detail");
   if (state.detail) { dlg.innerHTML = state.detail === "client" ? clientDialog() : profileDialog(); if (!dlg.open) { dlg.showModal(); $("#dtitle").focus(); dlg.scrollTop = 0; } } // start at the top, not at the Close button
   else if (dlg.open) dlg.close();

@@ -77,4 +77,7 @@ assert.ok(r.strict.accepted <= r.warnings.accepted, "a strict filter never keeps
 assert.deepEqual(r, E.replay(CLIENTS.map((x) => ({ ...x, custom: [] })), HISTORY), "custom rules do not change the replay");
 const withClick = { ...HISTORY, meera: [...HISTORY.meera, { ...p("Vikram"), accepted: false, feedback: "", reasons: ["income"] }] };
 assert.equal(E.replay(CLIENTS, withClick).today.repeat, r.today.repeat + 1, "a clicked reason counts in the replay");
+// Dashboard: the per-matchmaker numbers add up to the totals.
+const per = MATCHMAKERS.map((m) => E.replay(CLIENTS.filter((x) => x.matchmaker === m), HISTORY).today);
+for (const k of ["accepted", "rejected", "repeat"]) assert.equal(per.reduce((n, x) => n + x[k], 0), r.today[k], k + " adds up across matchmakers");
 console.log("All checks passed.\nReplay on mock history:", JSON.stringify(r));
