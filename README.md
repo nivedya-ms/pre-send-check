@@ -12,10 +12,12 @@ Run the tests with `node test.js`.
 
 ## What it does
 
-1. **Matchmaker.** Sign in as one of 10 matchmakers and pick one of your clients. The tool checks about 500 profiles and shows the best 10 first, with "Show 10 more". Each profile gets one of three results.
-   - **Do not send:** it breaks a dealbreaker or misses a must-have. These are hidden behind a count. The matchmaker can open them and override, but has to write a reason the client will see.
+1. **Matchmaker.** Sign in as one of 10 matchmakers and pick one of your clients. The tool checks about 500 profiles and sorts them into three tabs, best first. Click a tab to scroll through everyone in it.
+   - **Do not send:** it breaks a dealbreaker or misses a must-have. These sit in their own tab. The matchmaker can override, but has to write a reason the client will see.
    - **Check first:** it misses a normal preference, or it says nothing about a dealbreaker.
    - **Clear to send:** nothing on file argues against it.
+
+   Click a name to open the full profile, compared line by line with what the client asked for, and step through the list with Previous and Next. "Open full profile" under the client's name shows the client's own details and past answers.
 2. **Client.** The client sees the profiles sent to them and clicks *Interested* or *Not interested*. Not interested needs at least one reason, picked by clicking. Their own preferences come first and "I just didn't like it" comes last. The tool then records whether each reason was already on file, is new, or suggests the preference has moved.
 3. **Replay past shares.** Runs the rules on old shares, in date order, and shows how many known-reason rejections would be left and how many accepted profiles would have been lost.
 

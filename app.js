@@ -2,8 +2,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const VERDICT = { clear: "Clear to send", check: "Check first", stop: "Do not send" };
 // sent[client][profile] = { status: "waiting" | "yes" | "no", why, said, learned, other }
-const state = { tab: "send", mm: "Farah", client: "ananya", sent: {}, open: null, picks: [], limit: 10, hidden: false, hiddenLimit: 10 };
-const fresh = () => Object.assign(state, { open: null, limit: 10, hidden: false, hiddenLimit: 10 });
+const state = { tab: "send", mm: "Farah", client: "ananya", sent: {}, open: null, picks: [], view: "clear", detail: null, order: [] };
+const fresh = () => Object.assign(state, { open: null, view: "clear", detail: null });
 
 const clientOf = (id) => CLIENTS.find((c) => c.id === id);
 const profileOf = (id) => POOL.find((p) => p.id === id);
@@ -38,6 +38,52 @@ function differences(c, p) {
     .map((i) => i.topic ? i.topic.toLowerCase() : `${LABEL[i.field].toLowerCase()} (${unit(i.field, p[i.field])})`);
 }
 
+// What the client is looking for, with what their past answers have taught us.
+function prefsList(c) {
+  const hist = HISTORY[c.id];
+  return Object.keys(c.prefs).map((f) => {
+    const x = flexibility(c, f, hist), hard = c.dealbreakers.includes(f);
+    return `<li><b>${LABEL[f]}</b><span>${prefText(f, c.prefs[f])}${hard ? ' <span class="hard">Dealbreaker</span>' : ""}${c.unclear?.[f] ? `<span class="todo">Not asked yet: ${c.unclear[f].join(", ")}</span>` : ""}${hard ? [...new Set(hist.map((h) => h[f]))].map((v) => [v, relaxation(c, f, v, hist)]).filter(([, r]) => r.flexible).map(([v, r]) => `<span class="flex">But accepted "${v}" ${r.accepted} of ${r.shown} times</span>`).join("") : ""}${!hard && x.flexible ? `<span class="flex">Flexible: accepted ${x.accepted} of ${x.shown} outside this</span>` : ""}</span></li>`;
+  }).join("") + (c.custom || []).map((r) => `<li><b>${esc(r.topic)}</b><span>${r.want ? "Yes" : "No"} <span class="hard">${r.want ? "Must-have" : "Dealbreaker"}</span></span></li>`).join("")
+    + `<li><b>Interests</b><span>${c.interests.join(", ")}</span></li>`;
+}
+
+// Full profile, compared line by line with what the client asked for.
+function profileDialog() {
+  const c = clientOf(state.client), p = profileOf(state.detail), r = check(c, p, HISTORY[c.id]), plus = shared(c, p);
+  const first = c.name.split(" ")[0], s = sentTo(c)[p.id], at = state.order.indexOf(p.id), status = { waiting: "Sent, waiting", yes: "said interested", no: "said not interested" };
+  const mark = (tone, text) => tone ? `<span class="tag ${tone}">${text}</span>` : `<span class="muted small">${text}</span>`;
+  const rows = Object.keys(LABEL).map((f) => {
+    const pref = c.prefs[f], ok = pref ? fits(f, pref, p[f]) : undefined, hard = c.dealbreakers.includes(f);
+    const m = !pref ? mark("", "No preference") : ok === null ? mark("check", "Ask") : ok ? mark("clear", "Fits") : mark(hard ? "stop" : "check", "Differs");
+    return `<tr><th scope="row">${LABEL[f]}</th><td>${unit(f, p[f])}</td><td class="muted small">${pref ? prefText(f, pref) + (hard ? " (dealbreaker)" : "") : ""}</td><td>${m}</td></tr>`;
+  }).join("") + (c.custom || []).map((rule) => {
+    const m = mentions(rule, p), said = m.value === null ? "Not mentioned" : m.value ? `Yes${m.word ? ` (mentions "${esc(m.word)}")` : ""}` : "No";
+    return `<tr><th scope="row">${esc(rule.topic)}</th><td>${said}</td><td class="muted small">${rule.want ? "Must-have" : "Hard no"}</td><td>${m.value === null ? mark("check", "Ask") : m.value === rule.want ? mark("clear", "Fits") : mark("stop", "Differs")}</td></tr>`;
+  }).join("");
+  const action = s ? `<span class="small"><b>${first}: ${status[s.status]}</b></span>`
+    : r.verdict === "stop" ? '<span class="small muted">To send this one anyway, use Override in the list.</span>'
+    : `<button class="primary" data-add="${p.id}">Send to client</button>`;
+  return `<div class="top"><h2 id="dtitle" tabindex="-1">${p.name}, ${p.age}</h2><span class="tag ${r.verdict}">${VERDICT[r.verdict]}</span></div>
+    <p>${p.about}</p>
+    <p><b>Interests:</b> ${p.interests.join(", ")}${plus.length ? ` <span class="plus" style="display:inline">· In common with ${first}: ${plus.join(", ")}</span>` : ""}</p>
+    <div class="scroll"><table><thead><tr><th>Detail</th><th>${p.name.split(" ")[0]}</th><th>${first} asked for</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${r.issues.length ? `<ul class="issues">${r.issues.map((i) => `<li>${issueText(c, p, i)}</li>`).join("")}</ul>` : ""}
+    <div class="row" style="justify-content:space-between;margin-top:14px"><div class="row">${action}</div>
+    <div class="row">${at >= 0 ? `<button id="prev" data-go="${state.order[at - 1] || ""}" ${at === 0 ? "disabled" : ""}>Previous</button><span class="muted small">${at + 1} of ${state.order.length}</span><button id="next" data-go="${state.order[at + 1] || ""}" ${at === state.order.length - 1 ? "disabled" : ""}>Next</button>` : ""}<button data-close>Close</button></div></div>`;
+}
+
+// The client's own full profile, with their past answers for context.
+function clientDialog() {
+  const c = clientOf(state.client), hist = HISTORY[c.id], yes = hist.filter((h) => h.accepted).length;
+  const rows = [...hist].reverse().slice(0, 12).map((h) => `<tr><td>${h.name ? h.name + ", " : ""}${h.age}, ${h.city}, ${h.education}</td><td><span class="tag ${h.accepted ? "clear" : "stop"}">${h.accepted ? "Interested" : "Not interested"}</span></td><td class="small">${esc([(h.reasons || []).map(label).join(", "), h.feedback].filter(Boolean).join(". "))}</td></tr>`).join("");
+  return `<h2 id="dtitle" tabindex="-1">${c.name}</h2><p>${c.about}. Matchmaker: ${c.matchmaker}.</p>
+    <p><b>Interests:</b> ${c.interests.join(", ")}</p>
+    <h3>Looking for</h3><ul class="prefs">${prefsList(c)}</ul>
+    <h3>Past answers</h3>${hist.length ? `<p class="muted small">Interested in ${yes} of ${hist.length} profiles so far. Latest first.</p><div class="scroll"><table><thead><tr><th>Profile</th><th>Answer</th><th>Reason given</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">No past answers yet.</p>'}
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button data-close>Close</button></div>`;
+}
+
 // One profile card on the matchmaker screen.
 function card(c, { p, r, plus }, sent, first) {
   const s = sent[p.id];
@@ -45,7 +91,7 @@ function card(c, { p, r, plus }, sent, first) {
     : s ? `<span class="small"><b>${first} said ${s.status === "yes" ? "interested" : "not interested"}</b>${s.status === "no" ? ": " + esc(s.said.join(", ")) : ""}</span>`
     : r.verdict === "stop" ? `<input data-reason="${p.id}" aria-label="Reason for sending ${p.name} anyway" placeholder="Reason for sending anyway (the client will see this)"><button data-add="${p.id}" disabled>Override</button>`
     : `<button ${r.verdict === "clear" ? 'class="primary"' : ""} data-add="${p.id}">${r.verdict === "clear" ? "Send to client" : "Send anyway"}</button>`;
-  return `<div class="box"><div class="top"><div><b>${p.name}</b>, ${p.age} <span class="muted small">· ${p.city} · ${p.education} · ${unit("income", p.income)}</span><div class="small">${p.about}</div></div><span class="tag ${r.verdict}">${VERDICT[r.verdict]}</span></div>
+  return `<div class="box"><div class="top"><div><button class="link" data-detail="${p.id}" aria-label="Open ${p.name}'s full profile">${p.name}</button>, ${p.age} <span class="muted small">· ${p.city} · ${p.education} · ${unit("income", p.income)}</span><div class="small">${p.about}</div></div><span class="tag ${r.verdict}">${VERDICT[r.verdict]}</span></div>
     ${plus.length ? `<div class="plus">In common: ${plus.join(", ")}</div>` : ""}
     ${r.issues.length ? `<ul class="issues">${r.issues.map((i) => `<li>${issueText(c, p, i)}</li>`).join("")}</ul>` : ""}<div class="row" style="margin-top:10px">${action}</div></div>`;
 }
@@ -57,32 +103,31 @@ function viewSend() {
   const all = POOL.filter((p) => p.gender === c.seeks).map((p) => ({ p, r: check(c, p, hist), plus: shared(c, p) }))
     .sort((a, b) => rank[a.r.verdict] - rank[b.r.verdict] || a.r.issues.length - b.r.issues.length || b.plus.length - a.plus.length);
   const count = (v) => all.filter((x) => x.r.verdict === v).length;
-  const matches = all.filter((x) => x.r.verdict !== "stop"), stopped = all.filter((x) => x.r.verdict === "stop");
-  const prefs = Object.keys(c.prefs).map((f) => {
-    const x = flexibility(c, f, hist), hard = c.dealbreakers.includes(f);
-    return `<li><b>${LABEL[f]}</b><span>${prefText(f, c.prefs[f])}${hard ? ' <span class="hard">Dealbreaker</span>' : ""}${c.unclear?.[f] ? `<span class="todo">Not asked yet: ${c.unclear[f].join(", ")}</span>` : ""}${hard ? [...new Set(hist.map((h) => h[f]))].map((v) => [v, relaxation(c, f, v, hist)]).filter(([, r]) => r.flexible).map(([v, r]) => `<span class="flex">But accepted "${v}" ${r.accepted} of ${r.shown} times</span>`).join("") : ""}${!hard && x.flexible ? `<span class="flex">Flexible: accepted ${x.accepted} of ${x.shown} outside this</span>` : ""}</span></li>`;
-  }).join("") + (c.custom || []).map((r) => `<li><b>${esc(r.topic)}</b><span>${r.want ? "Yes" : "No"} <span class="hard">${r.want ? "Must-have" : "Dealbreaker"}</span></span></li>`).join("")
-    + `<li><b>Interests</b><span>${c.interests.join(", ")}</span></li>`;
-  const heading = (v, text) => `<h3>${text} (${count(v)})</h3>`;
-  const shown = matches.slice(0, state.limit);
-  const list = shown.map((x, n) => (n === 0 || shown[n - 1].r.verdict !== x.r.verdict ? heading(x.r.verdict, x.r.verdict === "clear" ? "Clear to send" : "Worth a look, check first") : "") + card(c, x, sent, first)).join("");
-  const more = (key, left) => left > 0 ? `<div class="row" style="margin:12px 0"><button data-more="${key}">Show 10 more</button><span class="muted small">${left} more</span></div>` : "";
+  // Three tabs. Each shows every profile with that result, best first.
+  const TABS = { clear: "clear to send", check: "worth a look", stop: "do not send" };
+  const NOTE = {
+    clear: "Nothing on file is against these.",
+    check: "These miss a preference or have a blank. Read the note on each one, then decide.",
+    stop: "These break a dealbreaker or miss a must-have. Sending one needs a reason the client will see.",
+  };
+  const inTab = all.filter((x) => x.r.verdict === state.view);
+  state.order = inTab.map((x) => x.p.id); // for Previous and Next in the full profile
+  const list = inTab.map((x) => card(c, x, sent, first)).join("");
   const sentIds = Object.keys(sent), status = { waiting: "waiting", yes: "interested", no: "not interested" };
   const mine = CLIENTS.filter((x) => x.matchmaker === state.mm);
   return `<div class="cols"><div><div class="box">
       <div class="field"><label for="mm">Signed in as</label><select id="mm">${MATCHMAKERS.map((m) => `<option ${m === state.mm ? "selected" : ""}>${m}</option>`).join("")}</select></div>
       <label for="client">Your clients</label><select id="client">${mine.map((x) => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${x.name}</option>`).join("")}</select>
-      <p class="muted small" style="margin-top:8px">${c.about}</p><ul class="prefs">${prefs}</ul>
+      <p class="muted small" style="margin:8px 0">${c.about}</p><button data-detail="client">Open ${first}'s full profile</button><ul class="prefs">${prefsList(c)}</ul>
       <div style="margin-top:14px"><label for="topic">Add a dealbreaker or must-have</label>
       <div class="row"><input id="topic" style="min-width:90px" placeholder="e.g. pets"><select id="want" aria-label="Type"><option value="no">Hard no</option><option value="yes">Must-have</option></select><button id="addrule">Add</button></div>
       <p class="small muted" style="margin:6px 0 0">Looks for this word in each profile's text.</p></div></div></div>
     <div><h2>Matches for ${first}</h2>
       <p class="muted">${all.length} profiles checked against ${first}'s file, best first. You know ${first}, so you decide what to send.</p>
-      <p class="counts"><span class="tag clear">${count("clear")} clear to send</span> <span class="tag check">${count("check")} worth a look</span> <span class="tag stop">${stopped.length} not shown</span></p>
+      <div class="counts" role="tablist" aria-label="Results">${Object.keys(TABS).map((v) => `<button role="tab" class="tag ${v}" data-view="${v}" aria-selected="${v === state.view}">${count(v)} ${TABS[v]}</button>`).join("")}</div>
       ${sentIds.length ? `<div class="box row" style="margin-bottom:12px"><span><b>Sent to ${first}:</b> ${sentIds.map((id) => `${profileOf(id).name} (${status[sent[id].status]})`).join(", ")}</span><button data-tab="client">Open client view</button></div>` : ""}
-      ${list}${more("limit", matches.length - shown.length)}
-      <div class="box row" style="margin-top:16px"><span><b>${stopped.length} not shown.</b> They break a dealbreaker or miss a must-have.</span><button data-hidden aria-expanded="${state.hidden}">${state.hidden ? "Hide them" : "Show them"}</button></div>
-      ${state.hidden ? `<div style="margin-top:12px">${stopped.slice(0, state.hiddenLimit).map((x) => card(c, x, sent, first)).join("")}${more("hiddenLimit", stopped.length - state.hiddenLimit)}</div>` : ""}</div></div>`;
+      <p class="muted small" style="margin:0 0 12px">${NOTE[state.view]}</p>
+      ${list || '<div class="box">No profiles here.</div>'}</div></div>`;
 }
 
 const STATUS = {
@@ -134,7 +179,11 @@ function viewReplay() {
 function render() {
   document.querySelectorAll("nav [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
   $("#view").innerHTML = { send: viewSend, client: viewClient, replay: viewReplay }[state.tab]();
+  const dlg = $("#detail");
+  if (state.detail) { dlg.innerHTML = state.detail === "client" ? clientDialog() : profileDialog(); if (!dlg.open) { dlg.showModal(); $("#dtitle").focus(); dlg.scrollTop = 0; } } // start at the top, not at the Close button
+  else if (dlg.open) dlg.close();
 }
+$("#detail").addEventListener("close", () => { state.detail = null; }); // Esc closes it too
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -146,9 +195,11 @@ document.addEventListener("click", (e) => {
     $("#answer").disabled = !state.picks.length;
     return;
   }
-  if (d.tab) { state.tab = d.tab; state.open = null; }
-  else if (d.more) state[d.more] += 10;
-  else if ("hidden" in d) state.hidden = !state.hidden;
+  if (d.tab) { state.tab = d.tab; state.open = null; state.detail = null; }
+  else if (d.view) state.view = d.view;
+  else if (d.detail) { state.detail = d.detail; state.opener = d.detail; }
+  else if (d.go) state.detail = d.go;
+  else if ("close" in d) state.detail = null;
   else if (d.add) sent[d.add] = { status: "waiting", why: $(`[data-reason="${d.add}"]`)?.value.trim() || "" };
   else if (d.drop) delete sent[d.drop];
   else if (d.yes) { sent[d.yes].status = "yes"; HISTORY[c.id].push({ ...profileOf(d.yes), accepted: true, feedback: "" }); }
@@ -165,6 +216,10 @@ document.addEventListener("click", (e) => {
     (c.custom ||= []).push({ topic: word[0].toUpperCase() + word.slice(1), want: $("#want").value === "yes", words: [word] });
   } else return;
   render();
+  // Keep keyboard focus where the person was.
+  if (d.view) $(`[data-view="${d.view}"]`).focus();
+  else if (d.go) ($("#" + b.id + ":not(:disabled)") || $("#detail [data-close]")).focus();
+  else if ("close" in d) $(`[data-detail="${state.opener}"]`)?.focus();
 });
 document.addEventListener("input", (e) => {
   const t = e.target;

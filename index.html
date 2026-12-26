@@ -10,7 +10,8 @@
 * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif }
 .demo { background:#22262b; color:#fff; font-size:14px; padding:6px 20px; text-align:center }
 main { max-width:1080px; margin:0 auto; padding:24px 20px 60px }
-h1 { font-size:26px; margin:0 } h2 { font-size:20px; margin:0 0 6px } h3 { font-size:16px; margin:18px 0 8px } .counts { display:flex; gap:8px; flex-wrap:wrap } p { margin:0 0 12px } .muted { color:var(--muted) } .small { font-size:14px }
+h1 { font-size:26px; margin:0 } h2 { font-size:20px; margin:0 0 6px } h3 { font-size:16px; margin:18px 0 8px } .counts { display:flex; gap:8px; flex-wrap:wrap; position:sticky; top:0; z-index:1; background:var(--bg); padding:10px 0 }
+.counts button { border:2px solid transparent; padding:6px 14px; font-size:15px } .counts button[aria-selected=true] { border-color:currentColor } p { margin:0 0 12px } .muted { color:var(--muted) } .small { font-size:14px }
 nav { display:flex; flex-wrap:wrap; gap:4px; margin:20px 0; border-bottom:1px solid var(--line) }
 nav button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; padding:10px 14px; color:var(--muted) }
 nav button[aria-selected=true] { color:var(--ink); border-color:var(--accent); font-weight:600 }
@@ -27,6 +28,10 @@ label { display:block; font-weight:600; font-size:14px; margin:0 0 4px }
 .plus { color:var(--clear); font-weight:600; font-size:14px; margin-top:6px } .row select { width:auto }
 fieldset { border:1px solid var(--line); border-radius:8px; padding:12px; margin:10px 0 0 } legend { font-weight:600; font-size:14px; padding:0 6px }
 .learn { background:var(--bg); border-radius:6px; padding:10px 12px } .learn .top { margin-top:8px; align-items:center }
+.link { background:none; border:0; border-radius:3px; padding:0; font-weight:700; color:var(--accent); text-decoration:underline }
+dialog { border:1px solid var(--line); border-radius:10px; padding:22px; width:min(760px,94vw); max-height:90vh; color:var(--ink) } dialog::backdrop { background:rgba(20,24,28,.45) }
+#dtitle:focus { outline:none }
+dialog th[scope=row] { font-weight:600; white-space:nowrap }
 .top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start } .tag { font-size:14px; font-weight:600; border-radius:5px; padding:2px 9px; white-space:nowrap }
 .stop { color:var(--stop); background:var(--stopbg) } .check { color:var(--check); background:var(--checkbg) } .clear { color:var(--clear); background:var(--clearbg) }
 .issues { margin:8px 0 12px; padding-left:18px; font-size:15px } .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center } .row input { flex:1; min-width:200px; width:auto }
@@ -48,6 +53,7 @@ table { border-collapse:collapse; width:100%; background:#fff } th,td { text-ali
   </nav>
   <div id="view"></div>
 </main>
+<dialog id="detail" aria-labelledby="dtitle"></dialog>
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
